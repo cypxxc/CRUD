@@ -141,6 +141,19 @@ export class SQLiteUserRepository implements UserRepository {
         });
     }
 
+    async getTotalUsers(): Promise<number> {
+        return new Promise((resolve, reject) => {
+            const query = 'SELECT COUNT(*) as total FROM users';
+            this.db.get(query, [], (err, row: { total: number } | undefined) => {
+                if (err) {
+                    reject(err);
+                } else {
+                    resolve(row?.total || 0);
+                }
+            });
+        });
+    }
+
     close(): void {
         this.db.close((err) => {
             if (err) {

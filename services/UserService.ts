@@ -1,4 +1,4 @@
-import { User } from '../models/User';
+import { User, ValidationError } from '../models/User';
 import { UserRepository } from '../repositories/UserRepository';
 
 export class UserService {
@@ -8,7 +8,7 @@ export class UserService {
         this.userRepository = userRepository;
     }
 
-    async createUser(userData: { name: string; email: string; age: number }): Promise<{ success: boolean; user?: User; errors?: string[] }> {
+    async createUser(userData: { name: string; email: string; age: number }): Promise<{ success: boolean; user?: User; errors?: ValidationError[] }> {
         const user = new User(userData.name, userData.email, userData.age);
         const errors = user.validate();
 
@@ -19,13 +19,13 @@ export class UserService {
         try {
             const existingUser = await this.userRepository.findByEmail(userData.email);
             if (existingUser) {
-                return { success: false, errors: ['Email already exists'] };
+                return { success: false, errors: [{ field: 'email', message: 'Email already exists' }] };
             }
 
             const createdUser = await this.userRepository.create(user);
             return { success: true, user: createdUser };
         } catch {
-            return { success: false, errors: ['Failed to create user'] };
+            return { success: false, errors: [{ field: 'general', message: 'Failed to create user' }] };
         }
     }
 
@@ -50,12 +50,14 @@ export class UserService {
         }
     }
 
-    async updateUser(id: number, userData: { name?: string; email?: string; age?: number }): Promise<{ success: boolean; user?: User; errors?: string[] }> {
+    async updateUser(id: number, userData: { name?: string; email?: string; age?: number }): Promise<{ success: boolean; user?: User; errors?: ValidationError[] }> {
         try {
             const existingUser = await this.userRepository.findById(id);
             if (!existingUser) {
-                return { success: false, errors: ['User not found'] };
+                return { success: false, errors: [{ field: 'id', message: 'User not found' }] };
             }
+
+            const currentEmail = existingUser.getEmail();
 
             if (userData.name) existingUser.setName(userData.name);
             if (userData.email) existingUser.setEmail(userData.email);
@@ -66,21 +68,21 @@ export class UserService {
                 return { success: false, errors };
             }
 
-            if (userData.email && userData.email !== existingUser.getEmail()) {
+            if (userData.email && userData.email !== currentEmail) {
                 const emailExists = await this.userRepository.findByEmail(userData.email);
                 if (emailExists && emailExists.getId() !== id) {
-                    return { success: false, errors: ['Email already exists'] };
+                    return { success: false, errors: [{ field: 'email', message: 'Email already exists' }] };
                 }
             }
 
             const updatedUser = await this.userRepository.update(id, existingUser);
             if (!updatedUser) {
-                return { success: false, errors: ['Failed to update user'] };
+                return { success: false, errors: [{ field: 'general', message: 'Failed to update user' }] };
             }
 
             return { success: true, user: updatedUser };
         } catch {
-            return { success: false, errors: ['Failed to update user'] };
+            return { success: false, errors: [{ field: 'general', message: 'Failed to update user' }] };
         }
     }
 
@@ -109,4 +111,13 @@ export class UserService {
         }
     }
 
+    async getTotalUsers(): Promise<{ success: boolean; total?: number; error?: string }> {
+        try {
+            const total = await this.userRepository.getTotalUsers();
+            return { success: true, total };
+        } catch {
+            return { success: false, error: 'Failed to get total users' };
+        }
     }
+
+}
